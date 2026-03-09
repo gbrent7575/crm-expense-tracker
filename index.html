@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CRM Expenses">
+<title>CRM Expense Tracker</title>
+<style>
+  :root {
+    --navy: #1B2A4A;
+    --gold: #C5A55A;
+    --white: #FFFFFF;
+    --light-gray: #F5F5F5;
+    --mid-gray: #E0E0E0;
+    --text: #333333;
+    --text-light: #666666;
+    --success: #2E7D32;
+    --error: #C62828;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--light-gray);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  /* Header */
+  .header {
+    background: var(--navy);
+    color: var(--white);
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    padding-top: max(16px, env(safe-area-inset-top));
+  }
+  .header h1 { font-size: 18px; font-weight: 600; }
+  .header-subtitle { font-size: 11px; color: var(--gold); letter-spacing: 0.5px; }
+  .header-right { display: flex; gap: 12px; align-items: center; }
+  .header-btn {
+    background: none; border: 1px solid rgba(255,255,255,0.3);
+    color: var(--white); padding: 6px 12px; border-radius: 6px;
+    font-size: 13px; cursor: pointer;
+  }
+  .header-btn:hover { background: rgba(255,255,255,0.1); }
+
+  /* Tab navigation */
+  .tabs {
+    display: flex;
+    background: var(--white);
+    border-bottom: 1px solid var(--mid-gray);
+    position: sticky;
+    top: 60px;
+    z-index: 99;
+  }
+  .tab {
+    flex: 1; padding: 12px; text-align: center; font-size: 14px;
+    font-weight: 500; color: var(--text-light); cursor: pointer;
+    border-bottom: 2px solid transparent; transition: all 0.2s;
+  }
+  .tab.active { color: var(--navy); border-bottom-color: var(--gold); }
+
+  /* Views */
+  .view { display: none; padding: 16px; max-width: 600px; margin: 0 auto; }
+  .view.active { display: block; }
+
+  /* Add Receipt Form */
+  .camera-zone {
+    background: var(--white);
+    border: 2px dashed var(--mid-gray);
+    border-radius: 12px;
+    padding: 32px 16px;
+    text-align: center;
+    margin-bottom: 16px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .camera-zone:active { border-color: var(--gold); }
+  .camera-zone.has-image { border-style: solid; border-color: var(--success); padding: 0; }
+  .camera-icon { font-size: 48px; margin-bottom: 8px; }
+  .camera-label { font-size: 15px; color: var(--text-light); }
+  .camera-sublabel { font-size: 12px; color: #999; margin-top: 4px; }
+  .camera-zone input[type="file"] {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    opacity: 0; cursor: pointer;
+  }
+  .preview-img {
+    width: 100%; max-height: 250px; object-fit: contain;
+    border-radius: 10px; display: none;
+  }
+  .preview-img.visible { display: block; }
+  .remove-photo {
+    position: absolute; top: 8px; right: 8px;
+    background: rgba(0,0,0,0.6); color: white;
+    border: none; border-radius: 50%; width: 32px; height: 32px;
+    font-size: 18px; cursor: pointer; display: none; z-index: 2;
+  }
+  .camera-zone.has-image .remove-photo { display: block; }
+
+  /* Form fields */
+  .form-group {
+    background: var(--white);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .form-row { margin-bottom: 14px; }
+  .form-row:last-child { margin-bottom: 0; }
+  .form-row label {
+    display: block; font-size: 13px; font-weight: 600;
+    color: var(--text-light); margin-bottom: 6px; text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  .form-row input, .form-row select, .form-row textarea {
+    width: 100%; padding: 12px; border: 1px solid var(--mid-gray);
+    border-radius: 8px; font-size: 16px; color: var(--text);
+    background: var(--light-gray); -webkit-appearance: none;
+  }
+  .form-row input:focus, .form-row select:focus, .form-row textarea:focus {
+    outline: none; border-color: var(--gold); background: var(--white);
+  }
+  .form-row textarea { min-height: 80px; resize: vertical; font-family: inherit; }
+  .form-row-inline { display: flex; gap: 12px; }
+  .form-row-inline .form-row { flex: 1; margin-bottom: 0; }
+
+  /* Toggle switch */
+  .toggle-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 4px 0;
+  }
+  .toggle-row label { margin-bottom: 0; }
+  .toggle {
+    position: relative; width: 52px; height: 30px;
+    background: var(--mid-gray); border-radius: 15px;
+    cursor: pointer; transition: background 0.3s;
+  }
+  .toggle.active { background: var(--success); }
+  .toggle-knob {
+    position: absolute; top: 3px; left: 3px;
+    width: 24px; height: 24px; background: white;
+    border-radius: 12px; transition: transform 0.3s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .toggle.active .toggle-knob { transform: translateX(22px); }
+
+  /* Submit button */
+  .submit-btn {
+    width: 100%; padding: 16px; background: var(--navy);
+    color: var(--white); border: none; border-radius: 12px;
+    font-size: 16px; font-weight: 600; cursor: pointer;
+    margin-top: 8px; transition: opacity 0.2s;
+  }
+  .submit-btn:active { opacity: 0.8; }
+  .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Receipt list */
+  .receipt-card {
+    background: var(--white); border-radius: 12px;
+    padding: 14px 16px; margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    cursor: pointer; transition: box-shadow 0.2s;
+  }
+  .receipt-card:active { box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+  .receipt-vendor { font-size: 15px; font-weight: 600; }
+  .receipt-notes { font-size: 13px; color: var(--text-light); margin-top: 2px; }
+  .receipt-date { font-size: 12px; color: #999; margin-top: 4px; }
+  .receipt-meta { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .receipt-tag {
+    font-size: 11px; padding: 2px 8px; border-radius: 10px;
+    background: var(--light-gray); color: var(--text-light);
+  }
+  .receipt-amount {
+    font-size: 17px; font-weight: 700; color: var(--navy);
+    white-space: nowrap; margin-left: 12px;
+  }
+  .receipt-month-header {
+    font-size: 13px; font-weight: 600; color: var(--text-light);
+    padding: 8px 4px; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .month-total {
+    text-align: right; font-size: 14px; font-weight: 600;
+    color: var(--navy); padding: 8px 16px;
+    background: var(--white); border-radius: 8px; margin-bottom: 16px;
+  }
+
+  /* Export view */
+  .export-card {
+    background: var(--white); border-radius: 12px;
+    padding: 20px; margin-bottom: 12px; text-align: center;
+  }
+  .export-card h3 { font-size: 16px; margin-bottom: 8px; }
+  .export-card p { font-size: 13px; color: var(--text-light); margin-bottom: 16px; }
+  .export-btn {
+    display: inline-block; padding: 12px 24px; background: var(--gold);
+    color: var(--navy); border: none; border-radius: 8px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    text-decoration: none;
+  }
+  .export-btn:active { opacity: 0.8; }
+
+  /* Login screen */
+  .login-screen {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; min-height: 100vh; padding: 32px;
+    background: var(--navy);
+  }
+  .login-logo { font-size: 14px; letter-spacing: 1px; color: var(--gold); margin-bottom: 8px; }
+  .login-title { font-size: 24px; font-weight: 700; color: var(--white); margin-bottom: 32px; }
+  .login-form { width: 100%; max-width: 360px; }
+  .login-form input {
+    width: 100%; padding: 14px 16px; border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px; font-size: 16px; background: rgba(255,255,255,0.1);
+    color: var(--white); margin-bottom: 12px;
+  }
+  .login-form input::placeholder { color: rgba(255,255,255,0.5); }
+  .login-form input:focus { outline: none; border-color: var(--gold); }
+  .login-btn {
+    width: 100%; padding: 14px; background: var(--gold); color: var(--navy);
+    border: none; border-radius: 10px; font-size: 16px; font-weight: 600;
+    cursor: pointer; margin-top: 4px;
+  }
+  .login-btn:disabled { opacity: 0.5; }
+  .login-error { color: #ff6b6b; font-size: 13px; text-align: center; margin-top: 12px; }
+
+  /* Toast notification */
+  .toast {
+    position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
+    padding: 12px 24px; border-radius: 10px; font-size: 14px; font-weight: 500;
+    z-index: 1000; opacity: 0; transition: opacity 0.3s;
+    pointer-events: none; max-width: 90%;
+  }
+  .toast.visible { opacity: 1; }
+  .toast.success { background: var(--success); color: var(--white); }
+  .toast.error { background: var(--error); color: var(--white); }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center; padding: 48px 16px; color: var(--text-light);
+  }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; }
+
+  /* Loading spinner */
+  .spinner {
+    display: inline-block; width: 20px; height: 20px;
+    border: 2px solid rgba(255,255,255,0.3); border-top-color: white;
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- Login Screen -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-logo">CORNERSTONE RISK MANAGEMENT</div>
+  <div class="login-title">Expense Tracker</div>
+  <form class="login-form" onsubmit="handleLogin(event)">
+    <input type="email" id="loginEmail" placeholder="Email" required autocomplete="email">
+    <input type="password" id="loginPassword" placeholder="Password" required autocomplete="current-password">
+    <button type="submit" class="login-btn" id="loginBtn">Sign In</button>
+    <div id="loginError" class="login-error"></div>
+  </form>
+</div>
+
+<!-- Main App -->
+<div id="mainApp" style="display:none;">
+  <div class="header">
+    <div>
+      <h1>Expense Tracker</h1>
+      <div class="header-subtitle">CORNERSTONE RISK MGMT</div>
+    </div>
+    <div class="header-right">
+      <button class="header-btn" onclick="handleLogout()">Sign Out</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="add" onclick="switchTab('add')">+ Add</div>
+    <div class="tab" data-tab="history" onclick="switchTab('history')">History</div>
+    <div class="tab" data-tab="export" onclick="switchTab('export')">Export</div>
+  </div>
+
+  <!-- ADD RECEIPT VIEW -->
+  <div id="addView" class="view active">
+    <form id="receiptForm" onsubmit="handleSubmit(event)">
+      <!-- Camera / Photo -->
+      <div class="camera-zone" id="cameraZone">
+        <button type="button" class="remove-photo" onclick="removePhoto(event)">&times;</button>
+        <img class="preview-img" id="previewImg">
+        <div id="cameraPrompt">
+          <div class="camera-icon">📸</div>
+          <div class="camera-label">Tap to snap receipt</div>
+          <div class="camera-sublabel">Camera or photo library</div>
+        </div>
+        <input type="file" accept="image/*" capture="environment" id="photoInput" onchange="handlePhoto(this)">
+      </div>
+
+      <!-- Core fields -->
+      <div class="form-group">
+        <div class="form-row-inline">
+          <div class="form-row">
+            <label>Date</label>
+            <input type="date" id="fDate" required>
+          </div>
+          <div class="form-row">
+            <label>Amount ($)</label>
+            <input type="number" id="fAmount" step="0.01" min="0" placeholder="0.00" required inputmode="decimal">
+          </div>
+        </div>
+        <div class="form-row" style="margin-top:14px;">
+          <label>Vendor</label>
+          <input type="text" id="fVendor" placeholder="Shell, Hilton, Lowe's..." required autocomplete="off">
+        </div>
+      </div>
+
+      <!-- Category + Payment -->
+      <div class="form-group">
+        <div class="form-row-inline">
+          <div class="form-row">
+            <label>Category</label>
+            <select id="fCategory" required>
+              <option value="">Select...</option>
+              <option value="Fuel">Fuel</option>
+              <option value="Travel">Travel</option>
+              <option value="Meals">Meals</option>
+              <option value="Supplies">Supplies</option>
+              <option value="Software">Software</option>
+              <option value="Equipment">Equipment</option>
+              <option value="Subcontractors">Subcontractors</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Payment</label>
+            <select id="fPayment" required>
+              <option value="">Select...</option>
+              <option value="Company Card">Company Card</option>
+              <option value="Personal Card">Personal Card</option>
+              <option value="Cash">Cash</option>
+              <option value="Check">Check</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Client + Notes -->
+      <div class="form-group">
+        <div class="form-row">
+          <label>Client (optional)</label>
+          <input type="text" id="fClient" placeholder="VTR, Tailings, etc." autocomplete="off">
+        </div>
+        <div class="form-row" style="margin-top:14px;">
+          <label>What was this for? *</label>
+          <textarea id="fNotes" placeholder="Client lunch with VTR team, hotel for Tailings site visit, drill pipe fittings for yard..." required></textarea>
+        </div>
+      </div>
+
+      <!-- Tax deductible toggle -->
+      <div class="form-group">
+        <div class="toggle-row">
+          <label style="font-size:14px;font-weight:500;">Tax Deductible</label>
+          <div class="toggle active" id="taxToggle" onclick="toggleTax()">
+            <div class="toggle-knob"></div>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="submit-btn" id="submitBtn">Save Receipt</button>
+    </form>
+  </div>
+
+  <!-- HISTORY VIEW -->
+  <div id="historyView" class="view">
+    <div id="receiptList"></div>
+  </div>
+
+  <!-- EXPORT VIEW -->
+  <div id="exportView" class="view">
+    <div class="export-card">
+      <h3>Download Monthly Export</h3>
+      <p>QuickBooks-compatible CSV for Caryn</p>
+      <div class="form-row-inline" style="margin-bottom:16px;">
+        <div class="form-row">
+          <label>Month</label>
+          <select id="exportMonth"></select>
+        </div>
+        <div class="form-row">
+          <label>Year</label>
+          <select id="exportYear"></select>
+        </div>
+      </div>
+      <button class="export-btn" onclick="downloadExport()">Download CSV</button>
+    </div>
+    <div class="export-card">
+      <h3>Auto-Export Schedule</h3>
+      <p>A QuickBooks CSV is automatically generated on the 3rd of every month for the previous month's expenses.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+// ── Config ──
+const SUPABASE_URL = 'https://qlycowakxsnnqugdmyes.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFseWNvd2FreHNubnF1Z2RteWVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMwMTU5OTcsImV4cCI6MjA4ODU5MTk5N30.AtrO5vAOSO3-Dgb6ZKpF60w9HYwrpchP0cc1L3qUnKU';
+
+if (!window.supabase || !window.supabase.createClient) {
+  document.getElementById('loginError').textContent = 'Failed to load app. Please refresh.';
+  throw new Error('Supabase JS library not loaded');
+}
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let currentUser = null;
+let selectedPhoto = null;
+let taxDeductible = true;
+
+// ── Auth ──
+async function checkAuth() {
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if (session) {
+    currentUser = session.user;
+    showApp();
+  } else {
+    document.getElementById('loginScreen').style.display = 'flex';
+    document.getElementById('mainApp').style.display = 'none';
+  }
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  const errDiv = document.getElementById('loginError');
+  btn.disabled = true;
+  btn.textContent = 'Signing in...';
+  errDiv.textContent = '';
+
+  const email = document.getElementById('loginEmail').value;
+  const password = document.getElementById('loginPassword').value;
+
+  const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+  if (error) {
+    errDiv.textContent = error.message;
+    btn.disabled = false;
+    btn.textContent = 'Sign In';
+    return;
+  }
+  currentUser = data.user;
+  showApp();
+}
+
+async function handleLogout() {
+  await supabaseClient.auth.signOut();
+  currentUser = null;
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('mainApp').style.display = 'none';
+}
+
+function showApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('mainApp').style.display = 'block';
+  setDefaultDate();
+  populateExportSelectors();
+}
+
+// ── Tab Navigation ──
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+  document.getElementById(tab + 'View').classList.add('active');
+  if (tab === 'history') loadReceipts();
+}
+
+// ── Photo Handling ──
+function handlePhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  selectedPhoto = file;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = document.getElementById('previewImg');
+    img.src = e.target.result;
+    img.classList.add('visible');
+    document.getElementById('cameraZone').classList.add('has-image');
+    document.getElementById('cameraPrompt').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+function removePhoto(e) {
+  e.stopPropagation();
+  selectedPhoto = null;
+  document.getElementById('previewImg').classList.remove('visible');
+  document.getElementById('cameraZone').classList.remove('has-image');
+  document.getElementById('cameraPrompt').style.display = '';
+  document.getElementById('photoInput').value = '';
+}
+
+// ── Tax Toggle ──
+function toggleTax() {
+  taxDeductible = !taxDeductible;
+  document.getElementById('taxToggle').classList.toggle('active', taxDeductible);
+}
+
+// ── Form Submission ──
+async function handleSubmit(e) {
+  e.preventDefault();
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Saving...';
+
+  try {
+    let receiptFileUrl = null;
+
+    // Upload photo if selected
+    if (selectedPhoto) {
+      const ext = selectedPhoto.name.split('.').pop().toLowerCase();
+      const fileName = `${Date.now()}_${Math.random().toString(36).substr(2, 8)}.${ext}`;
+      const filePath = `${currentUser.id}/${fileName}`;
+
+      const { data: uploadData, error: uploadError } = await supabaseClient.storage
+        .from('receipts')
+        .upload(filePath, selectedPhoto, { cacheControl: '3600', upsert: false });
+
+      if (uploadError) throw new Error('Photo upload failed: ' + uploadError.message);
+
+      const { data: urlData } = supabaseClient.storage.from('receipts').getPublicUrl(filePath);
+      receiptFileUrl = urlData.publicUrl;
+    }
+
+    // Insert receipt record
+    const receipt = {
+      date: document.getElementById('fDate').value,
+      vendor: document.getElementById('fVendor').value.trim(),
+      amount: parseFloat(document.getElementById('fAmount').value),
+      category: document.getElementById('fCategory').value,
+      payment_method: document.getElementById('fPayment').value,
+      client: document.getElementById('fClient').value.trim() || null,
+      notes: document.getElementById('fNotes').value.trim(),
+      receipt_file: receiptFileUrl,
+      tax_deductible: taxDeductible,
+    };
+
+    const { error: insertError } = await supabaseClient.from('receipts').insert(receipt);
+    if (insertError) throw new Error('Save failed: ' + insertError.message);
+
+    // Success - reset form
+    showToast('Receipt saved!', 'success');
+    document.getElementById('receiptForm').reset();
+    removePhoto({ stopPropagation: () => {} });
+    taxDeductible = true;
+    document.getElementById('taxToggle').classList.add('active');
+    setDefaultDate();
+
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save Receipt';
+  }
+}
+
+// ── Receipt History ──
+async function loadReceipts() {
+  const listEl = document.getElementById('receiptList');
+  listEl.innerHTML = '<div style="text-align:center;padding:32px;color:#999;">Loading...</div>';
+
+  const { data, error } = await supabaseClient
+    .from('receipts')
+    .select('*')
+    .order('date', { ascending: false })
+    .limit(100);
+
+  if (error) {
+    listEl.innerHTML = '<div class="empty-state"><p>Error loading receipts</p></div>';
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    listEl.innerHTML = '<div class="empty-state"><div class="icon">📋</div><p>No receipts yet.<br>Tap "+ Add" to log your first one.</p></div>';
+    return;
+  }
+
+  // Group by month
+  const grouped = {};
+  let grandTotal = 0;
+  data.forEach(r => {
+    const d = new Date(r.date + 'T00:00:00');
+    const key = d.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+    if (!grouped[key]) grouped[key] = { items: [], total: 0 };
+    grouped[key].items.push(r);
+    grouped[key].total += parseFloat(r.amount);
+    grandTotal += parseFloat(r.amount);
+  });
+
+  let html = '';
+  for (const [month, group] of Object.entries(grouped)) {
+    html += `<div class="receipt-month-header">${month} — $${group.total.toFixed(2)}</div>`;
+    group.items.forEach(r => {
+      const notePreview = r.notes.length > 60 ? r.notes.substring(0, 57) + '...' : r.notes;
+      html += `
+        <div class="receipt-card">
+          <div>
+            <div class="receipt-vendor">${esc(r.vendor)}</div>
+            <div class="receipt-notes">${esc(notePreview)}</div>
+            <div class="receipt-meta">
+              <span class="receipt-tag">${esc(r.category)}</span>
+              <span class="receipt-tag">${esc(r.payment_method)}</span>
+              ${r.client ? `<span class="receipt-tag">${esc(r.client)}</span>` : ''}
+              ${r.receipt_file ? '<span class="receipt-tag">📎</span>' : ''}
+            </div>
+            <div class="receipt-date">${new Date(r.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</div>
+          </div>
+          <div class="receipt-amount">$${parseFloat(r.amount).toFixed(2)}</div>
+        </div>`;
+    });
+  }
+
+  listEl.innerHTML = html;
+}
+
+// ── Export ──
+function populateExportSelectors() {
+  const monthSel = document.getElementById('exportMonth');
+  const yearSel = document.getElementById('exportYear');
+  const now = new Date();
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  monthSel.innerHTML = months.map((m, i) =>
+    `<option value="${i + 1}" ${i === (now.getMonth() === 0 ? 11 : now.getMonth() - 1) ? 'selected' : ''}>${m}</option>`
+  ).join('');
+
+  const currentYear = now.getFullYear();
+  yearSel.innerHTML = [currentYear, currentYear - 1].map(y =>
+    `<option value="${y}" ${y === currentYear ? 'selected' : ''}>${y}</option>`
+  ).join('');
+}
+
+async function downloadExport() {
+  const month = document.getElementById('exportMonth').value;
+  const year = document.getElementById('exportYear').value;
+
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if (!session) { showToast('Please sign in again', 'error'); return; }
+
+  const url = `${SUPABASE_URL}/functions/v1/export-receipts?month=${month}&year=${year}`;
+  try {
+    const res = await fetch(url, {
+      headers: { 'Authorization': `Bearer ${session.access_token}` }
+    });
+
+    if (!res.ok) throw new Error('Export failed');
+
+    const contentType = res.headers.get('content-type');
+    if (contentType && contentType.includes('text/csv')) {
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const months = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
+      a.download = `CRM_Expenses_${months[month]}_${year}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('CSV downloaded!', 'success');
+    } else {
+      const json = await res.json();
+      showToast(json.message || 'No receipts for this period', 'error');
+    }
+  } catch (err) {
+    showToast('Export failed: ' + err.message, 'error');
+  }
+}
+
+// ── Helpers ──
+function setDefaultDate() {
+  const today = new Date();
+  document.getElementById('fDate').value = today.toISOString().split('T')[0];
+}
+
+function showToast(msg, type) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = `toast visible ${type}`;
+  setTimeout(() => toast.classList.remove('visible'), 3000);
+}
+
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str || '';
+  return d.innerHTML;
+}
+
+// ── Init ──
+checkAuth();
+</script>
+</body>
+</html>
